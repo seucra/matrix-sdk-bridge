@@ -5,7 +5,8 @@ use matrix_sdk::ruma::{
     EventId, RoomId,
     api::client::receipt::create_receipt::v3::ReceiptType,
     events::{
-        AnySyncMessageLikeEvent, AnySyncTimelineEvent, receipt::ReceiptThread, room::message::RoomMessageEventContent, typing::SyncTypingEvent,
+        AnySyncMessageLikeEvent, AnySyncTimelineEvent, receipt::ReceiptThread,
+        room::message::RoomMessageEventContent, typing::SyncTypingEvent,
     },
 };
 
@@ -39,7 +40,7 @@ impl MatrixBridge {
     // -------------------------
     // typing indication
     // -------------------------
-    
+
     #[wasm_bindgen]
     pub async fn send_typing_notice(&self, room_id_str: &str, typing: bool) -> Result<(), JsValue> {
         let room_id = <&RoomId>::try_from(room_id_str).map_err(Self::js_error)?;
@@ -96,14 +97,14 @@ impl MatrixBridge {
     #[wasm_bindgen]
     pub fn on_typing(&self, callback: js_sys::Function) {
         self.client.add_event_handler(
-            move | event: SyncTypingEvent, room: matrix_sdk::Room | async move {
+            move |event: SyncTypingEvent, room: matrix_sdk::Room| async move {
                 let user_ids: Vec<String> = event
                     .content
                     .user_ids
                     .iter()
                     .map(|id| id.to_string())
                     .collect();
-                
+
                 let payload = JsTypingNotice {
                     room_id: room.room_id().to_string(),
                     user_ids,
@@ -121,7 +122,7 @@ impl MatrixBridge {
     // --------------------------
     // mark read message as read
     // --------------------------
-    
+
     #[wasm_bindgen]
     pub async fn mark_as_read(&self, room_id_str: &str, event_id_str: &str) -> Result<(), JsValue> {
         let room_id = <&RoomId>::try_from(room_id_str).map_err(Self::js_error)?;
@@ -132,9 +133,13 @@ impl MatrixBridge {
             .get_room(room_id)
             .ok_or_else(|| JsValue::from_str("Room not found or user is not a member!"))?;
 
-        room.send_single_receipt(ReceiptType::Read, ReceiptThread::Unthreaded, event_id.to_owned())
-            .await
-            .map_err(Self::js_error)?;
+        room.send_single_receipt(
+            ReceiptType::Read,
+            ReceiptThread::Unthreaded,
+            event_id.to_owned(),
+        )
+        .await
+        .map_err(Self::js_error)?;
 
         Ok(())
     }
