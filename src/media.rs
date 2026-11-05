@@ -47,10 +47,6 @@ impl MatrixBridge {
 
         let mime_type: mime::Mime = mime_type.parse().map_err(Self::js_error)?;
 
-        if mime_type != mime::APPLICATION_PDF {
-            return Err(JsValue::from_str("Only PDF files are supported"));
-        }
-
         let uri = self.upload_media(data, &mime_type).await?;
 
         let file = FileMessageEventContent::plain(filename.to_string(), uri);

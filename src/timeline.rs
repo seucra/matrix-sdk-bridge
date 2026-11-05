@@ -44,6 +44,7 @@ impl MatrixBridge {
             };
 
             let message = JsMessage {
+                event_id: Some(event_id.to_string()),
                 room_id: room_id_str.to_string(),
                 sender: event.sender().to_string(),
                 body: content.body,

@@ -6,6 +6,7 @@ use serde::Serialize;
 
 #[derive(Serialize)]
 pub struct JsMessage {
+    pub event_id: Option<String>,
     pub room_id: String,
     pub sender: String,
     pub body: String,
@@ -24,6 +25,12 @@ pub struct Notification {
     pub room_id: String,
     pub sender: String,
     pub body: String,
+}
+
+#[derive(Serialize)]
+pub struct JsTypingNotice {
+    pub room_id: String,
+    pub user_ids: Vec<String>,
 }
 
 //
