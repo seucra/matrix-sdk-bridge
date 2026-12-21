@@ -4,9 +4,10 @@ use matrix_sdk::media::{MediaFormat, MediaRequestParameters};
 use matrix_sdk::ruma::{
     RoomId,
     events::room::{
-        MediaSource,
+        ImageInfo, MediaSource,
         message::{
-            FileMessageEventContent, ImageMessageEventContent, MessageType, RoomMessageEventContent,
+            FileInfo, FileMessageEventContent, ImageMessageEventContent, MessageType,
+            RoomMessageEventContent,
         },
     },
 };
@@ -47,9 +48,14 @@ impl MatrixBridge {
 
         let mime_type: mime::Mime = mime_type.parse().map_err(Self::js_error)?;
 
+        let size = data.len() as u64;
         let uri = self.upload_media(data, &mime_type).await?;
 
-        let file = FileMessageEventContent::plain(filename.to_string(), uri);
+        let mut info = FileInfo::new();
+        info.mimetype = Some(mime_type.to_string());
+        info.size = size.try_into().ok();
+
+        let file = FileMessageEventContent::plain(filename.to_string(), uri).info(Box::new(info));
 
         let content = RoomMessageEventContent::new(MessageType::File(file));
 
@@ -79,9 +85,14 @@ impl MatrixBridge {
             return Err(JsValue::from_str("send_image requires an image MIME type"));
         }
 
+        let size = data.len() as u64;
         let uri = self.upload_media(data, &mime_type).await?;
 
-        let image = ImageMessageEventContent::plain(filename.to_string(), uri);
+        let mut info = ImageInfo::new();
+        info.mimetype = Some(mime_type.to_string());
+        info.size = size.try_into().ok();
+
+        let image = ImageMessageEventContent::plain(filename.to_string(), uri).info(Box::new(info));
 
         let content = RoomMessageEventContent::new(MessageType::Image(image));
 

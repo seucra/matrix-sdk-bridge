@@ -1,5 +1,5 @@
 use crate::MatrixBridge;
-use crate::types::JsRoom;
+use crate::types::{JsInvitedRoom, JsRoom};
 
 use matrix_sdk::ruma::{
     RoomId, RoomOrAliasId, UserId, api::client::room::create_room::v3::Request as CreateRoomRequest,
@@ -63,6 +63,38 @@ impl MatrixBridge {
                     .await
                     .map_err(Self::js_error)?
                     .to_string(),
+            });
+        }
+
+        serde_json::to_string(&result).map_err(Self::js_error)
+    }
+
+    // -------------------------
+    // List invited rooms
+    // -------------------------
+
+    #[wasm_bindgen]
+    pub async fn list_invited_rooms(&self) -> Result<String, JsValue> {
+        let rooms = self.client.invited_rooms();
+
+        let mut result = Vec::with_capacity(rooms.len());
+
+        for room in rooms {
+            let invite_details = room.invite_details().await.ok();
+            let inviter = invite_details
+                .as_ref()
+                .and_then(|details| details.inviter.as_ref())
+                .map(|member| member.user_id().to_string());
+
+            result.push(JsInvitedRoom {
+                room_id: room.room_id().to_string(),
+                name: room
+                    .display_name()
+                    .await
+                    .map_err(Self::js_error)?
+                    .to_string(),
+                inviter,
+                is_direct: room.is_direct().await.unwrap_or(false),
             });
         }
 

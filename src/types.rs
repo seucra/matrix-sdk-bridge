@@ -43,6 +43,21 @@ pub struct JsRoom {
     pub name: String,
 }
 
+#[derive(Serialize)]
+pub struct JsInvitedRoom {
+    pub room_id: String,
+    pub name: String,
+    pub inviter: Option<String>,
+    pub is_direct: bool,
+}
+
+#[derive(Serialize)]
+pub struct JsSyncStatus {
+    pub status: String,
+    pub initial_sync_complete: bool,
+    pub error: Option<String>,
+}
+
 //
 // Timeline pagination response
 //

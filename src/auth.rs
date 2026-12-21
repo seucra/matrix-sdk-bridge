@@ -141,6 +141,15 @@ impl MatrixBridge {
     }
 
     // -------------------------
+    // Current user ID
+    // -------------------------
+
+    #[wasm_bindgen]
+    pub fn user_id(&self) -> Option<String> {
+        self.client.user_id().map(|id| id.to_string())
+    }
+
+    // -------------------------
     // Logout
     // -------------------------
 

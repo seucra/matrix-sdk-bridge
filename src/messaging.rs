@@ -31,10 +31,7 @@ impl MatrixBridge {
 
         let response = room.send(content).await.map_err(Self::js_error)?;
 
-        Ok(format!(
-            "Message sent! Event ID: {}",
-            response.response.event_id
-        ))
+        Ok(response.response.event_id.to_string())
     }
 
     // -------------------------

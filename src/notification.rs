@@ -14,42 +14,48 @@ use wasm_bindgen::prelude::*;
 impl MatrixBridge {
     #[wasm_bindgen]
     pub fn on_notification(&self, callback: js_sys::Function) {
-        let own_user_id = self.client.user_id().map(|id| id.to_owned());
+        let client = self.client.clone();
 
         self.client
-            .add_event_handler(move |event: AnySyncTimelineEvent, room: Room| async move {
-                let AnySyncTimelineEvent::MessageLike(AnySyncMessageLikeEvent::RoomMessage(
-                    message_event,
-                )) = event
-                else {
-                    return;
-                };
+            .add_event_handler(move |event: AnySyncTimelineEvent, room: Room| {
+                let client = client.clone();
+                let callback = callback.clone();
 
-                let Some(orignal_event) = message_event.as_original() else {
-                    return;
-                };
+                async move {
+                    let AnySyncTimelineEvent::MessageLike(AnySyncMessageLikeEvent::RoomMessage(
+                        message_event,
+                    )) = event
+                    else {
+                        return;
+                    };
 
-                // dont notify user about own message
-                if own_user_id
-                    .as_ref()
-                    .is_some_and(|id| id == &orignal_event.sender)
-                {
-                    return;
-                }
+                    let Some(original_event) = message_event.as_original() else {
+                        return;
+                    };
 
-                let Some(content) = extract_message_content(&orignal_event.content.msgtype) else {
-                    return;
-                };
+                    // dont notify user about own message (resolved dynamically after login/restore)
+                    if client
+                        .user_id()
+                        .is_some_and(|id| id == original_event.sender)
+                    {
+                        return;
+                    }
 
-                let notification = Notification {
-                    event_type: content.message_type,
-                    room_id: room.room_id().to_string(),
-                    sender: orignal_event.sender.to_string(),
-                    body: content.body,
-                };
+                    let Some(content) = extract_message_content(&original_event.content.msgtype)
+                    else {
+                        return;
+                    };
 
-                if let Ok(json) = serde_json::to_string(&notification) {
-                    let _ = callback.call1(&JsValue::NULL, &JsValue::from_str(&json));
+                    let notification = Notification {
+                        event_type: content.message_type,
+                        room_id: room.room_id().to_string(),
+                        sender: original_event.sender.to_string(),
+                        body: content.body,
+                    };
+
+                    if let Ok(json) = serde_json::to_string(&notification) {
+                        let _ = callback.call1(&JsValue::NULL, &JsValue::from_str(&json));
+                    }
                 }
             });
     }
