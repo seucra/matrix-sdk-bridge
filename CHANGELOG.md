@@ -1,5 +1,12 @@
 # CHANGELOG
 
+## v0.1.7
+
+- Add `create_room_encrypted(name)` with atomic `m.room.encryption` (`m.megolm.v1.aes-sha2`) `initial_state`.
+- Add `create_direct_message_encrypted(user_id)` and `get_or_create_direct_message_encrypted(user_id)` with atomic `m.room.encryption` `initial_state`.
+- Add `is_room_encrypted(room_id)` (returns `false` for unknown/left rooms) and `get_room_encryption_algorithm(room_id)`.
+- Add `is_encrypted: bool` to `JsRoom`, `JsDirectMessage`, and `JsInvitedRoom`.
+
 ## v0.1.6
 
 - Enable IndexedDB persistence via `indexeddb_store` in `MatrixBridge::init` (and add `MatrixBridge::init_with_store(homeserver_url, store_name)` for multi-account/tab store isolation).

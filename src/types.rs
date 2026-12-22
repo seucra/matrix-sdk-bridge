@@ -41,6 +41,7 @@ pub struct JsTypingNotice {
 pub struct JsRoom {
     pub room_id: String,
     pub name: String,
+    pub is_encrypted: bool,
 }
 
 #[derive(Serialize)]
@@ -49,6 +50,7 @@ pub struct JsInvitedRoom {
     pub name: String,
     pub inviter: Option<String>,
     pub is_direct: bool,
+    pub is_encrypted: bool,
 }
 
 #[derive(Serialize)]
@@ -77,6 +79,7 @@ pub struct JsDirectMessage {
     pub room_id: String,
     pub targets: Vec<String>,
     pub name: String,
+    pub is_encrypted: bool,
 }
 
 // to use for extracting message content -- to give to frontend

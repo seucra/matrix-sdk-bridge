@@ -1,7 +1,12 @@
-use crate::{MatrixBridge, types::JsDirectMessage};
+use crate::{MatrixBridge, rooms::room_is_encrypted, types::JsDirectMessage};
 
 use matrix_sdk::ruma::{
-    UserId, api::client::room::create_room::v3::Request, events::direct::DirectUserIdentifier,
+    UserId,
+    api::client::room::create_room::v3::Request,
+    events::{
+        InitialStateEvent, direct::DirectUserIdentifier,
+        room::encryption::RoomEncryptionEventContent,
+    },
 };
 
 use wasm_bindgen::prelude::*;
@@ -16,6 +21,32 @@ impl MatrixBridge {
         request.invite = vec![user_id.to_owned()];
 
         request.is_direct = true;
+
+        let room = self
+            .client
+            .create_room(request)
+            .await
+            .map_err(Self::js_error)?;
+
+        Ok(room.room_id().to_string())
+    }
+
+    #[wasm_bindgen]
+    pub async fn create_direct_message_encrypted(
+        &self,
+        user_id_str: &str,
+    ) -> Result<String, JsValue> {
+        let user_id = <&UserId>::try_from(user_id_str).map_err(Self::js_error)?;
+
+        let mut request = Request::new();
+        request.invite = vec![user_id.to_owned()];
+        request.is_direct = true;
+        request.initial_state = vec![
+            InitialStateEvent::with_empty_state_key(
+                RoomEncryptionEventContent::with_recommended_defaults(),
+            )
+            .to_raw_any(),
+        ];
 
         let room = self
             .client
@@ -51,6 +82,18 @@ impl MatrixBridge {
     }
 
     #[wasm_bindgen]
+    pub async fn get_or_create_direct_message_encrypted(
+        &self,
+        user_id_str: &str,
+    ) -> Result<String, JsValue> {
+        if let Some(room_id) = self.find_direct_message(user_id_str).await? {
+            return Ok(room_id);
+        }
+
+        self.create_direct_message_encrypted(user_id_str).await
+    }
+
+    #[wasm_bindgen]
     pub async fn list_direct_messages(&self) -> Result<String, JsValue> {
         let rooms = self.client.joined_rooms();
 
@@ -74,6 +117,7 @@ impl MatrixBridge {
                     .await
                     .map_err(Self::js_error)?
                     .to_string(),
+                is_encrypted: room_is_encrypted(&room).await,
             });
         }
 

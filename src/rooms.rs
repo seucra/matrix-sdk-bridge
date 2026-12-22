@@ -2,9 +2,18 @@ use crate::MatrixBridge;
 use crate::types::{JsInvitedRoom, JsRoom};
 
 use matrix_sdk::ruma::{
-    RoomId, RoomOrAliasId, UserId, api::client::room::create_room::v3::Request as CreateRoomRequest,
+    RoomId, RoomOrAliasId, UserId,
+    api::client::room::create_room::v3::Request as CreateRoomRequest,
+    events::{InitialStateEvent, room::encryption::RoomEncryptionEventContent},
 };
 use wasm_bindgen::prelude::*;
+
+pub(crate) async fn room_is_encrypted(room: &matrix_sdk::Room) -> bool {
+    room.latest_encryption_state()
+        .await
+        .map(|state| state.is_encrypted())
+        .unwrap_or(false)
+}
 
 #[wasm_bindgen]
 impl MatrixBridge {
@@ -25,6 +34,76 @@ impl MatrixBridge {
             .map_err(Self::js_error)?;
 
         Ok(room.room_id().to_string())
+    }
+
+    // -------------------------
+    // Create encrypted room (atomic m.room.encryption initial_state)
+    // -------------------------
+
+    #[wasm_bindgen]
+    pub async fn create_room_encrypted(&self, name: &str) -> Result<String, JsValue> {
+        let mut request = CreateRoomRequest::new();
+        request.name = Some(name.to_string());
+        request.initial_state = vec![
+            InitialStateEvent::with_empty_state_key(
+                RoomEncryptionEventContent::with_recommended_defaults(),
+            )
+            .to_raw_any(),
+        ];
+
+        let room = self
+            .client
+            .create_room(request)
+            .await
+            .map_err(Self::js_error)?;
+
+        Ok(room.room_id().to_string())
+    }
+
+    // -------------------------
+    // Room encryption state
+    // -------------------------
+
+    #[wasm_bindgen]
+    pub async fn is_room_encrypted(&self, room_id_str: &str) -> Result<bool, JsValue> {
+        let room_id = <&RoomId>::try_from(room_id_str).map_err(Self::js_error)?;
+
+        let Some(room) = self.client.get_room(room_id) else {
+            return Ok(false);
+        };
+
+        Ok(room_is_encrypted(&room).await)
+    }
+
+    #[wasm_bindgen]
+    pub async fn get_room_encryption_algorithm(
+        &self,
+        room_id_str: &str,
+    ) -> Result<Option<String>, JsValue> {
+        let room_id = <&RoomId>::try_from(room_id_str).map_err(Self::js_error)?;
+
+        let Some(room) = self.client.get_room(room_id) else {
+            return Ok(None);
+        };
+
+        if let Some(event) = room
+            .get_state_event_static::<RoomEncryptionEventContent>()
+            .await
+            .ok()
+            .flatten()
+            && let Ok(deserialized) = event.deserialize()
+        {
+            return Ok(match deserialized {
+                matrix_sdk::deserialized_responses::SyncOrStrippedState::Sync(ev) => ev
+                    .as_original()
+                    .map(|orig| orig.content.algorithm.to_string()),
+                matrix_sdk::deserialized_responses::SyncOrStrippedState::Stripped(ev) => {
+                    ev.content.algorithm.map(|alg| alg.to_string())
+                }
+            });
+        }
+
+        Ok(None)
     }
 
     // -------------------------
@@ -63,6 +142,7 @@ impl MatrixBridge {
                     .await
                     .map_err(Self::js_error)?
                     .to_string(),
+                is_encrypted: room_is_encrypted(&room).await,
             });
         }
 
@@ -95,6 +175,7 @@ impl MatrixBridge {
                     .to_string(),
                 inviter,
                 is_direct: room.is_direct().await.unwrap_or(false),
+                is_encrypted: room_is_encrypted(&room).await,
             });
         }
 
